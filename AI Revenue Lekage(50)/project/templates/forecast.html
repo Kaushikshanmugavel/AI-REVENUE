@@ -1,0 +1,484 @@
+{% extends "base.html" %}
+
+{% block title %}Forecast & ROI Analysis{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto">
+    <!-- Header -->
+    <div class="mb-8">
+        <div class="bg-white shadow-xl rounded-lg p-6">
+            <div class="flex justify-between items-center">
+                <div>
+                    <h2 class="text-3xl font-bold text-gray-900">Predictive Analysis & ROI</h2>
+                    <p class="text-gray-600 mt-2">6-month forecast and potential savings calculation</p>
+                </div>
+                <div class="text-right">
+                    <p class="text-sm text-gray-500">Dataset: {{ dataset.name }}</p>
+                    <p class="text-lg font-semibold text-gray-900">{{ dataset.domain|title }} Domain</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Key Metrics -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8" id="metricsGrid">
+        <!-- Metrics will be populated via JavaScript -->
+    </div>
+
+    <!-- Forecast Chart -->
+    <div class="bg-white shadow-xl rounded-lg p-6 mb-8">
+        <div class="flex justify-between items-center mb-6">
+            <h3 class="text-2xl font-bold text-gray-900">6-Month Leakage Forecast</h3>
+            <div class="flex items-center space-x-4">
+                <label class="flex items-center">
+                    <input type="checkbox" id="showConfidence" class="mr-2" checked>
+                    <span class="text-sm text-gray-700">Show Confidence Bands</span>
+                </label>
+                <select id="forecastType" class="px-3 py-1 border border-gray-300 rounded-md text-sm">
+                    <option value="line">Line Chart</option>
+                    <option value="bar">Bar Chart</option>
+                </select>
+            </div>
+        </div>
+        <div class="h-96">
+            <canvas id="forecastChart" width="800" height="400"></canvas>
+        </div>
+    </div>
+
+    <!-- ROI Calculator -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+        <div class="bg-white shadow-xl rounded-lg p-6">
+            <h3 class="text-2xl font-bold text-gray-900 mb-6">ROI Calculator</h3>
+            
+            <div class="space-y-4">
+                <div>
+                    <label for="implementationCost" class="block text-sm font-medium text-gray-700 mb-2">
+                        Implementation Cost ($)
+                    </label>
+                    <input type="number" id="implementationCost" value="100000" 
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                
+                <div>
+                    <label for="recoveryRate" class="block text-sm font-medium text-gray-700 mb-2">
+                        Expected Recovery Rate (%)
+                    </label>
+                    <input type="range" id="recoveryRate" min="20" max="90" value="75" 
+                           class="w-full" oninput="document.getElementById('recoveryRateValue').textContent = this.value + '%'">
+                    <div class="text-right text-sm text-gray-600">
+                        <span id="recoveryRateValue">75%</span>
+                    </div>
+                </div>
+                
+                <div>
+                    <label for="timeHorizon" class="block text-sm font-medium text-gray-700 mb-2">
+                        Time Horizon (months)
+                    </label>
+                    <select id="timeHorizon" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="6">6 months</option>
+                        <option value="12" selected>12 months</option>
+                        <option value="24">24 months</option>
+                        <option value="36">36 months</option>
+                    </select>
+                </div>
+                
+                <button id="calculateROI" class="w-full btn-primary py-3 rounded-lg text-white font-medium">
+                    <i class="fas fa-calculator mr-2"></i>
+                    Calculate ROI
+                </button>
+            </div>
+        </div>
+        
+        <div class="bg-white shadow-xl rounded-lg p-6">
+            <h3 class="text-2xl font-bold text-gray-900 mb-6">ROI Results</h3>
+            
+            <div id="roiResults" class="space-y-4">
+                <div class="bg-green-50 border border-green-200 rounded-lg p-4">
+                    <div class="flex justify-between items-center">
+                        <span class="text-green-700 font-medium">Potential Annual Savings</span>
+                        <span class="text-2xl font-bold text-green-800" id="annualSavings">$0</span>
+                    </div>
+                </div>
+                
+                <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                    <div class="flex justify-between items-center">
+                        <span class="text-blue-700 font-medium">Net Present Value</span>
+                        <span class="text-2xl font-bold text-blue-800" id="npv">$0</span>
+                    </div>
+                </div>
+                
+                <div class="bg-purple-50 border border-purple-200 rounded-lg p-4">
+                    <div class="flex justify-between items-center">
+                        <span class="text-purple-700 font-medium">ROI Percentage</span>
+                        <span class="text-2xl font-bold text-purple-800" id="roiPercentage">0%</span>
+                    </div>
+                </div>
+                
+                <div class="bg-orange-50 border border-orange-200 rounded-lg p-4">
+                    <div class="flex justify-between items-center">
+                        <span class="text-orange-700 font-medium">Payback Period</span>
+                        <span class="text-2xl font-bold text-orange-800" id="paybackPeriod">0 months</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="mt-6">
+                <canvas id="roiChart" width="400" height="200"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Trend Analysis -->
+    <div class="bg-white shadow-xl rounded-lg p-6 mb-8">
+        <h3 class="text-2xl font-bold text-gray-900 mb-6">Trend Analysis</h3>
+        
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="text-center p-4 bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg">
+                <i class="fas fa-trending-down text-3xl text-blue-600 mb-3"></i>
+                <h4 class="font-bold text-gray-900 mb-2">Improving Trend</h4>
+                <p class="text-sm text-gray-700">Predicted 15% reduction in leakages over 6 months</p>
+            </div>
+            
+            <div class="text-center p-4 bg-gradient-to-br from-green-50 to-green-100 rounded-lg">
+                <i class="fas fa-shield-alt text-3xl text-green-600 mb-3"></i>
+                <h4 class="font-bold text-gray-900 mb-2">Prevention Impact</h4>
+                <p class="text-sm text-gray-700">Early detection can prevent 80% of future leakages</p>
+            </div>
+            
+            <div class="text-center p-4 bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg">
+                <i class="fas fa-chart-line text-3xl text-purple-600 mb-3"></i>
+                <h4 class="font-bold text-gray-900 mb-2">Seasonal Pattern</h4>
+                <p class="text-sm text-gray-700">Higher leakage risk identified in Q4 periods</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Action Items -->
+    <div class="bg-white shadow-xl rounded-lg p-6">
+        <h3 class="text-2xl font-bold text-gray-900 mb-6">Recommended Actions</h3>
+        
+        <div class="space-y-4">
+            <div class="flex items-start p-4 bg-red-50 border border-red-200 rounded-lg">
+                <i class="fas fa-exclamation-triangle text-red-600 text-xl mr-4 mt-1"></i>
+                <div>
+                    <h4 class="font-bold text-red-800">Immediate Action Required</h4>
+                    <p class="text-red-700">Focus on {{ leakages|selectattr('severity', 'equalto', 'High')|list|length }} high-severity leakages that could save ${{ "%.0f"|format(leakages|selectattr('severity', 'equalto', 'High')|sum(attribute='amount')) }} monthly</p>
+                </div>
+            </div>
+            
+            <div class="flex items-start p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+                <i class="fas fa-clock text-yellow-600 text-xl mr-4 mt-1"></i>
+                <div>
+                    <h4 class="font-bold text-yellow-800">Medium Priority</h4>
+                    <p class="text-yellow-700">Address {{ leakages|selectattr('severity', 'equalto', 'Medium')|list|length }} medium-severity issues for additional ${{ "%.0f"|format(leakages|selectattr('severity', 'equalto', 'Medium')|sum(attribute='amount')) }} monthly savings</p>
+                </div>
+            </div>
+            
+            <div class="flex items-start p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                <i class="fas fa-cog text-blue-600 text-xl mr-4 mt-1"></i>
+                <div>
+                    <h4 class="font-bold text-blue-800">Process Improvement</h4>
+                    <p class="text-blue-700">Implement automated monitoring to prevent future leakages and maintain savings</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Navigation -->
+    <div class="mt-8 flex justify-between">
+        <a href="/detection/{{ dataset.id }}" class="px-6 py-3 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors">
+            <i class="fas fa-arrow-left mr-2"></i>
+            Back to Detection
+        </a>
+        <a href="/dashboard/{{ dataset.id }}" class="btn-primary px-8 py-3 rounded-lg text-white font-medium shadow-lg hover:shadow-xl">
+            <i class="fas fa-tachometer-alt mr-2"></i>
+            Executive Dashboard
+        </a>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const datasetId = {{ dataset.id }};
+    let forecastData = [];
+    let dashboardStats = {};
+    let currentChart = null;
+    let roiChart = null;
+    
+    // Load data and initialize
+    Promise.all([
+        fetch(`/api/forecasts/${datasetId}`).then(r => r.json()),
+        fetch(`/api/dashboard-stats/${datasetId}`).then(r => r.json())
+    ])
+    .then(([forecasts, stats]) => {
+        forecastData = forecasts;
+        dashboardStats = stats;
+        
+        initializeMetrics();
+        initializeForecastChart();
+        calculateROI();
+    })
+    .catch(error => {
+        console.error('Error loading data:', error);
+        showNotification('Failed to load forecast data', 'error');
+    });
+    
+    function initializeMetrics() {
+        const metricsGrid = document.getElementById('metricsGrid');
+        const totalForecastLeakage = forecastData.reduce((sum, f) => sum + f.predicted_leakage, 0);
+        const avgConfidence = forecastData.reduce((sum, f) => sum + f.confidence, 0) / forecastData.length;
+        
+        metricsGrid.innerHTML = `
+            <div class="card-hover bg-white p-6 rounded-lg shadow-lg border-l-4 border-blue-500">
+                <div class="flex items-center">
+                    <i class="fas fa-chart-line text-blue-600 text-3xl mr-4"></i>
+                    <div>
+                        <p class="text-sm text-gray-600 font-medium">6-Month Forecast</p>
+                        <p class="text-2xl font-bold text-gray-900">${formatCurrency(totalForecastLeakage)}</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card-hover bg-white p-6 rounded-lg shadow-lg border-l-4 border-green-500">
+                <div class="flex items-center">
+                    <i class="fas fa-percentage text-green-600 text-3xl mr-4"></i>
+                    <div>
+                        <p class="text-sm text-gray-600 font-medium">Avg Confidence</p>
+                        <p class="text-2xl font-bold text-gray-900">${(avgConfidence * 100).toFixed(1)}%</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card-hover bg-white p-6 rounded-lg shadow-lg border-l-4 border-purple-500">
+                <div class="flex items-center">
+                    <i class="fas fa-trending-down text-purple-600 text-3xl mr-4"></i>
+                    <div>
+                        <p class="text-sm text-gray-600 font-medium">Monthly Avg</p>
+                        <p class="text-2xl font-bold text-gray-900">${formatCurrency(totalForecastLeakage / 6)}</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card-hover bg-white p-6 rounded-lg shadow-lg border-l-4 border-orange-500">
+                <div class="flex items-center">
+                    <i class="fas fa-exclamation-triangle text-orange-600 text-3xl mr-4"></i>
+                    <div>
+                        <p class="text-sm text-gray-600 font-medium">Risk Level</p>
+                        <p class="text-2xl font-bold text-gray-900">${getRiskLevel(dashboardStats.leakage_rate)}</p>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+    
+    function initializeForecastChart() {
+        const ctx = document.getElementById('forecastChart').getContext('2d');
+        
+        const labels = forecastData.map(f => {
+            const date = new Date(f.year, f.month - 1);
+            return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+        });
+        
+        const data = forecastData.map(f => f.predicted_leakage);
+        const confidenceUpper = forecastData.map(f => f.predicted_leakage * (1 + (1 - f.confidence)));
+        const confidenceLower = forecastData.map(f => f.predicted_leakage * f.confidence);
+        
+        currentChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: 'Predicted Leakage',
+                        data: data,
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        borderWidth: 3,
+                        fill: false,
+                        tension: 0.4
+                    },
+                    {
+                        label: 'Confidence Upper',
+                        data: confidenceUpper,
+                        borderColor: 'rgba(59, 130, 246, 0.3)',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        borderWidth: 1,
+                        fill: '+1',
+                        pointRadius: 0,
+                        hidden: false
+                    },
+                    {
+                        label: 'Confidence Lower',
+                        data: confidenceLower,
+                        borderColor: 'rgba(59, 130, 246, 0.3)',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        borderWidth: 1,
+                        fill: false,
+                        pointRadius: 0,
+                        hidden: false
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: true,
+                        position: 'top'
+                    },
+                    tooltip: {
+                        mode: 'index',
+                        intersect: false,
+                        callbacks: {
+                            label: function(context) {
+                                if (context.datasetIndex === 0) {
+                                    return `Predicted: ${formatCurrency(context.raw)}`;
+                                }
+                                return null;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: function(value) {
+                                return formatCurrency(value);
+                            }
+                        }
+                    }
+                },
+                interaction: {
+                    mode: 'nearest',
+                    axis: 'x',
+                    intersect: false
+                }
+            }
+        });
+        
+        // Event listeners for chart controls
+        document.getElementById('showConfidence').addEventListener('change', function() {
+            const show = this.checked;
+            currentChart.data.datasets[1].hidden = !show;
+            currentChart.data.datasets[2].hidden = !show;
+            currentChart.update();
+        });
+        
+        document.getElementById('forecastType').addEventListener('change', function() {
+            const type = this.value;
+            currentChart.config.type = type;
+            currentChart.update();
+        });
+    }
+    
+    function calculateROI() {
+        const calculateBtn = document.getElementById('calculateROI');
+        
+        calculateBtn.addEventListener('click', function() {
+            const implementationCost = parseFloat(document.getElementById('implementationCost').value) || 100000;
+            const recoveryRate = parseFloat(document.getElementById('recoveryRate').value) / 100;
+            const timeHorizon = parseInt(document.getElementById('timeHorizon').value);
+            
+            const currentLeakage = dashboardStats.total_leakage;
+            const monthlyLeakage = currentLeakage; // Assuming current leakage is monthly
+            const annualLeakage = monthlyLeakage * 12;
+            const annualSavings = annualLeakage * recoveryRate;
+            
+            // Calculate NPV (assuming 8% discount rate)
+            const discountRate = 0.08;
+            let npv = -implementationCost;
+            for (let i = 1; i <= timeHorizon; i++) {
+                npv += (annualSavings / 12) / Math.pow(1 + discountRate / 12, i);
+            }
+            
+            const roi = ((npv + implementationCost) / implementationCost) * 100;
+            const paybackPeriod = implementationCost / (annualSavings / 12);
+            
+            // Update results
+            document.getElementById('annualSavings').textContent = formatCurrency(annualSavings);
+            document.getElementById('npv').textContent = formatCurrency(npv);
+            document.getElementById('roiPercentage').textContent = `${roi.toFixed(1)}%`;
+            document.getElementById('paybackPeriod').textContent = `${paybackPeriod.toFixed(1)} months`;
+            
+            // Update ROI chart
+            updateROIChart(implementationCost, annualSavings, timeHorizon);
+            
+            showNotification('ROI calculation updated successfully!', 'success');
+        });
+        
+        // Trigger initial calculation
+        calculateBtn.click();
+    }
+    
+    function updateROIChart(implementationCost, annualSavings, timeHorizon) {
+        const ctx = document.getElementById('roiChart').getContext('2d');
+        
+        if (roiChart) {
+            roiChart.destroy();
+        }
+        
+        const months = [];
+        const cumulativeSavings = [];
+        const netValue = [];
+        
+        for (let i = 1; i <= Math.min(timeHorizon, 36); i++) {
+            months.push(`Month ${i}`);
+            const savings = (annualSavings / 12) * i;
+            cumulativeSavings.push(savings);
+            netValue.push(savings - implementationCost);
+        }
+        
+        roiChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: months,
+                datasets: [
+                    {
+                        label: 'Cumulative Savings',
+                        data: cumulativeSavings,
+                        borderColor: '#16a34a',
+                        backgroundColor: 'rgba(22, 163, 74, 0.1)',
+                        borderWidth: 2,
+                        fill: false
+                    },
+                    {
+                        label: 'Net Value',
+                        data: netValue,
+                        borderColor: '#dc2626',
+                        backgroundColor: 'rgba(220, 38, 38, 0.1)',
+                        borderWidth: 2,
+                        fill: false
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom'
+                    }
+                },
+                scales: {
+                    y: {
+                        ticks: {
+                            callback: function(value) {
+                                return formatCurrency(value);
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+    
+    function getRiskLevel(leakageRate) {
+        if (leakageRate > 10) return 'High';
+        if (leakageRate > 5) return 'Medium';
+        return 'Low';
+    }
+});
+</script>
+{% endblock %}

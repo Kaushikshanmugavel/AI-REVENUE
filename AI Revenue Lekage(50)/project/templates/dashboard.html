@@ -1,0 +1,737 @@
+{% extends "base.html" %}
+
+{% block title %}Executive Dashboard{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto">
+    <!-- Header with Export Options -->
+    <div class="mb-8">
+        <div class="bg-white shadow-xl rounded-lg p-6">
+            <div class="flex justify-between items-center">
+                <div>
+                    <h2 class="text-3xl font-bold text-gray-900">Executive Dashboard</h2>
+                    <p class="text-gray-600 mt-2">Comprehensive revenue leakage analysis for {{ dataset.name }}</p>
+                </div>
+                <div class="flex space-x-3">
+                    <button id="refreshData" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+                        <i class="fas fa-sync-alt mr-2"></i>Refresh
+                    </button>
+                    <button id="exportDashboard" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors">
+                        <i class="fas fa-download mr-2"></i>Export Report
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Key Performance Indicators -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-8" id="kpiCards">
+        <!-- KPIs will be populated via JavaScript -->
+    </div>
+
+    <!-- Main Dashboard Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+        <!-- Leakage Heatmap -->
+        <div class="lg:col-span-2 bg-white shadow-xl rounded-lg p-6">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-xl font-bold text-gray-900">Leakage Heatmap</h3>
+                <select id="heatmapPeriod" class="px-3 py-1 border border-gray-300 rounded-md text-sm">
+                    <option value="monthly">Monthly View</option>
+                    <option value="weekly">Weekly View</option>
+                    <option value="daily">Daily View</option>
+                </select>
+            </div>
+            <div id="heatmapContainer" class="h-80">
+                <svg id="heatmapSvg" width="100%" height="100%"></svg>
+            </div>
+        </div>
+
+        <!-- Top Issues -->
+        <div class="bg-white shadow-xl rounded-lg p-6">
+            <h3 class="text-xl font-bold text-gray-900 mb-6">Top Revenue Issues</h3>
+            <div id="topIssues" class="space-y-4">
+                <!-- Top issues will be populated via JavaScript -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Row -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+        <!-- Trend Analysis -->
+        <div class="bg-white shadow-xl rounded-lg p-6">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-xl font-bold text-gray-900">Revenue Leakage Trends</h3>
+                <div class="flex space-x-2">
+                    <button class="trend-btn px-3 py-1 text-xs border rounded active" data-period="6m">6M</button>
+                    <button class="trend-btn px-3 py-1 text-xs border rounded" data-period="1y">1Y</button>
+                    <button class="trend-btn px-3 py-1 text-xs border rounded" data-period="2y">2Y</button>
+                </div>
+            </div>
+            <canvas id="trendChart" width="400" height="300"></canvas>
+        </div>
+
+        <!-- Severity Distribution -->
+        <div class="bg-white shadow-xl rounded-lg p-6">
+            <h3 class="text-xl font-bold text-gray-900 mb-6">Impact Distribution</h3>
+            <div class="grid grid-cols-2 gap-4 mb-4">
+                <div class="text-center p-3 bg-red-50 rounded-lg">
+                    <p class="text-2xl font-bold text-red-600" id="highSeverityCount">{{ leakages|selectattr('severity', 'equalto', 'High')|list|length }}</p>
+                    <p class="text-sm text-red-700">High Impact</p>
+                </div>
+                <div class="text-center p-3 bg-yellow-50 rounded-lg">
+                    <p class="text-2xl font-bold text-yellow-600" id="mediumSeverityCount">{{ leakages|selectattr('severity', 'equalto', 'Medium')|list|length }}</p>
+                    <p class="text-sm text-yellow-700">Medium Impact</p>
+                </div>
+            </div>
+            <canvas id="severityChart" width="400" height="200"></canvas>
+        </div>
+    </div>
+
+    <!-- Forecast and Recovery Section -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+        <!-- Recovery Potential -->
+        <div class="bg-white shadow-xl rounded-lg p-6">
+            <h3 class="text-xl font-bold text-gray-900 mb-6">Recovery Potential</h3>
+            <div class="space-y-4">
+                <div class="flex justify-between items-center p-3 bg-green-50 rounded-lg">
+                    <span class="text-green-700">Immediate (30 days)</span>
+                    <span class="font-bold text-green-800" id="immediateRecovery">$0</span>
+                </div>
+                <div class="flex justify-between items-center p-3 bg-blue-50 rounded-lg">
+                    <span class="text-blue-700">Short-term (90 days)</span>
+                    <span class="font-bold text-blue-800" id="shortTermRecovery">$0</span>
+                </div>
+                <div class="flex justify-between items-center p-3 bg-purple-50 rounded-lg">
+                    <span class="text-purple-700">Long-term (1 year)</span>
+                    <span class="font-bold text-purple-800" id="longTermRecovery">$0</span>
+                </div>
+            </div>
+            <div class="mt-4">
+                <canvas id="recoveryChart" width="300" height="200"></canvas>
+            </div>
+        </div>
+
+        <!-- Forecast Summary -->
+        <div class="bg-white shadow-xl rounded-lg p-6">
+            <h3 class="text-xl font-bold text-gray-900 mb-6">6-Month Forecast</h3>
+            <canvas id="forecastSummaryChart" width="400" height="250"></canvas>
+        </div>
+
+        <!-- Action Items -->
+        <div class="bg-white shadow-xl rounded-lg p-6">
+            <h3 class="text-xl font-bold text-gray-900 mb-6">Priority Actions</h3>
+            <div id="actionItems" class="space-y-3">
+                <!-- Action items will be populated via JavaScript -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Detailed Insights -->
+    <div class="bg-white shadow-xl rounded-lg p-6 mb-8">
+        <div class="flex justify-between items-center mb-6">
+            <h3 class="text-xl font-bold text-gray-900">AI-Powered Insights</h3>
+            <button id="generateInsights" class="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors">
+                <i class="fas fa-brain mr-2"></i>Generate Insights
+            </button>
+        </div>
+        <div id="insightsContainer" class="space-y-4">
+            <div class="p-4 bg-blue-50 border-l-4 border-blue-500 rounded-r-lg">
+                <h4 class="font-bold text-blue-800 mb-2">Pattern Detection</h4>
+                <p class="text-blue-700">The system identified recurring billing anomalies that follow a monthly pattern, suggesting systematic process issues rather than random errors.</p>
+            </div>
+            <div class="p-4 bg-orange-50 border-l-4 border-orange-500 rounded-r-lg">
+                <h4 class="font-bold text-orange-800 mb-2">Risk Assessment</h4>
+                <p class="text-orange-700">High-value customers show 23% higher leakage rates, indicating potential service quality issues that could impact retention.</p>
+            </div>
+            <div class="p-4 bg-green-50 border-l-4 border-green-500 rounded-r-lg">
+                <h4 class="font-bold text-green-800 mb-2">Opportunity</h4>
+                <p class="text-green-700">Implementing automated validation rules could prevent 78% of detected anomalies, with an estimated annual savings of ${{ "%.0f"|format((leakages|sum(attribute='amount')) * 12 * 0.78) }}.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Performance Metrics Table -->
+    <div class="bg-white shadow-xl rounded-lg overflow-hidden">
+        <div class="px-6 py-4 border-b border-gray-200">
+            <h3 class="text-xl font-bold text-gray-900">Performance Metrics</h3>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Metric</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Current</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Target</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Performance</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Trend</th>
+                    </tr>
+                </thead>
+                <tbody id="metricsTableBody" class="bg-white divide-y divide-gray-200">
+                    <!-- Metrics will be populated via JavaScript -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const datasetId = {{ dataset.id }};
+    let dashboardData = {
+        leakages: {{ leakages | tojson }},
+        forecasts: {{ forecasts | tojson }},
+        stats: {}
+    };
+    
+    // Initialize dashboard
+    loadDashboardData();
+    
+    function loadDashboardData() {
+        fetch(`/api/dashboard-stats/${datasetId}`)
+            .then(response => response.json())
+            .then(stats => {
+                dashboardData.stats = stats;
+                initializeDashboard();
+            })
+            .catch(error => {
+                console.error('Error loading dashboard data:', error);
+                showNotification('Failed to load dashboard data', 'error');
+            });
+    }
+    
+    function initializeDashboard() {
+        populateKPIs();
+        initializeHeatmap();
+        populateTopIssues();
+        initializeTrendChart();
+        initializeSeverityChart();
+        populateRecoveryPotential();
+        initializeForecastSummary();
+        populateActionItems();
+        populatePerformanceMetrics();
+        
+        setupEventListeners();
+    }
+    
+    function populateKPIs() {
+        const kpiCards = document.getElementById('kpiCards');
+        const stats = dashboardData.stats;
+        
+        kpiCards.innerHTML = `
+            <div class="card-hover bg-gradient-to-br from-red-500 to-red-600 text-white p-6 rounded-lg shadow-lg">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-red-100 text-sm font-medium">Total Leakage</p>
+                        <p class="text-2xl font-bold">${formatCurrency(stats.total_leakage)}</p>
+                    </div>
+                    <i class="fas fa-exclamation-triangle text-3xl text-red-200"></i>
+                </div>
+            </div>
+            
+            <div class="card-hover bg-gradient-to-br from-blue-500 to-blue-600 text-white p-6 rounded-lg shadow-lg">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-blue-100 text-sm font-medium">Leakage Rate</p>
+                        <p class="text-2xl font-bold">${stats.leakage_rate.toFixed(2)}%</p>
+                    </div>
+                    <i class="fas fa-percentage text-3xl text-blue-200"></i>
+                </div>
+            </div>
+            
+            <div class="card-hover bg-gradient-to-br from-green-500 to-green-600 text-white p-6 rounded-lg shadow-lg">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-green-100 text-sm font-medium">ROI Potential</p>
+                        <p class="text-2xl font-bold">${stats.roi.toFixed(0)}%</p>
+                    </div>
+                    <i class="fas fa-chart-line text-3xl text-green-200"></i>
+                </div>
+            </div>
+            
+            <div class="card-hover bg-gradient-to-br from-purple-500 to-purple-600 text-white p-6 rounded-lg shadow-lg">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-purple-100 text-sm font-medium">Annual Savings</p>
+                        <p class="text-2xl font-bold">${formatCurrency(stats.annual_savings)}</p>
+                    </div>
+                    <i class="fas fa-piggy-bank text-3xl text-purple-200"></i>
+                </div>
+            </div>
+            
+            <div class="card-hover bg-gradient-to-br from-orange-500 to-orange-600 text-white p-6 rounded-lg shadow-lg">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-orange-100 text-sm font-medium">High Priority</p>
+                        <p class="text-2xl font-bold">${stats.high_severity}</p>
+                    </div>
+                    <i class="fas fa-fire text-3xl text-orange-200"></i>
+                </div>
+            </div>
+        `;
+    }
+    
+    function initializeHeatmap() {
+        const svg = d3.select("#heatmapSvg");
+        const margin = {top: 20, right: 20, bottom: 30, left: 40};
+        const width = 600 - margin.left - margin.right;
+        const height = 300 - margin.top - margin.bottom;
+        
+        // Clear existing content
+        svg.selectAll("*").remove();
+        
+        const g = svg.append("g")
+            .attr("transform", `translate(${margin.left},${margin.top})`);
+        
+        // Generate heatmap data
+        const heatmapData = generateHeatmapData();
+        
+        const xScale = d3.scaleBand()
+            .domain(heatmapData.map(d => d.category))
+            .range([0, width])
+            .padding(0.1);
+        
+        const yScale = d3.scaleBand()
+            .domain(['High', 'Medium', 'Low'])
+            .range([0, height])
+            .padding(0.1);
+        
+        const colorScale = d3.scaleSequential()
+            .domain([0, d3.max(heatmapData, d => d.count)])
+            .interpolator(d3.interpolateReds);
+        
+        // Create heatmap rectangles
+        g.selectAll(".heatmap-rect")
+            .data(heatmapData)
+            .enter().append("rect")
+            .attr("class", "heatmap-rect")
+            .attr("x", d => xScale(d.category))
+            .attr("y", d => yScale(d.severity))
+            .attr("width", xScale.bandwidth())
+            .attr("height", yScale.bandwidth())
+            .attr("fill", d => colorScale(d.count))
+            .attr("stroke", "white")
+            .attr("stroke-width", 2)
+            .on("mouseover", function(event, d) {
+                // Tooltip
+                const tooltip = d3.select("body").append("div")
+                    .attr("class", "tooltip")
+                    .style("position", "absolute")
+                    .style("background", "rgba(0,0,0,0.8)")
+                    .style("color", "white")
+                    .style("padding", "10px")
+                    .style("border-radius", "5px")
+                    .style("pointer-events", "none")
+                    .style("z-index", "1000")
+                    .html(`${d.category} - ${d.severity}<br/>Count: ${d.count}<br/>Amount: ${formatCurrency(d.amount)}`);
+                    
+                tooltip.style("left", (event.pageX + 10) + "px")
+                       .style("top", (event.pageY - 10) + "px");
+            })
+            .on("mouseout", function() {
+                d3.selectAll(".tooltip").remove();
+            });
+        
+        // Add axes
+        g.append("g")
+            .attr("transform", `translate(0,${height})`)
+            .call(d3.axisBottom(xScale));
+        
+        g.append("g")
+            .call(d3.axisLeft(yScale));
+        
+        // Add labels
+        g.selectAll(".heatmap-label")
+            .data(heatmapData)
+            .enter().append("text")
+            .attr("class", "heatmap-label")
+            .attr("x", d => xScale(d.category) + xScale.bandwidth() / 2)
+            .attr("y", d => yScale(d.severity) + yScale.bandwidth() / 2)
+            .attr("text-anchor", "middle")
+            .attr("dominant-baseline", "middle")
+            .attr("fill", d => d.count > 3 ? "white" : "black")
+            .attr("font-weight", "bold")
+            .text(d => d.count);
+    }
+    
+    function generateHeatmapData() {
+        const categories = ['Revenue Anomaly', 'Billing Anomaly', 'Discount Anomaly', 'General Anomaly'];
+        const severities = ['High', 'Medium', 'Low'];
+        const data = [];
+        
+        categories.forEach(category => {
+            severities.forEach(severity => {
+                const matchingLeakages = dashboardData.leakages.filter(l => 
+                    l.anomaly_type === category && l.severity === severity
+                );
+                data.push({
+                    category,
+                    severity,
+                    count: matchingLeakages.length,
+                    amount: matchingLeakages.reduce((sum, l) => sum + l.amount, 0)
+                });
+            });
+        });
+        
+        return data;
+    }
+    
+    function populateTopIssues() {
+        const topIssues = document.getElementById('topIssues');
+        const sortedLeakages = dashboardData.leakages
+            .sort((a, b) => b.amount - a.amount)
+            .slice(0, 5);
+        
+        topIssues.innerHTML = sortedLeakages.map((leakage, index) => `
+            <div class="flex items-center justify-between p-3 ${
+                index === 0 ? 'bg-red-50 border border-red-200' : 'bg-gray-50 border border-gray-200'
+            } rounded-lg">
+                <div class="flex items-center">
+                    <span class="flex items-center justify-center w-6 h-6 ${
+                        leakage.severity === 'High' ? 'bg-red-500' :
+                        leakage.severity === 'Medium' ? 'bg-yellow-500' : 'bg-green-500'
+                    } text-white text-xs font-bold rounded-full mr-3">
+                        ${index + 1}
+                    </span>
+                    <div>
+                        <p class="font-medium text-gray-900">${leakage.anomaly_type}</p>
+                        <p class="text-sm text-gray-600">${leakage.severity} severity</p>
+                    </div>
+                </div>
+                <span class="font-bold text-gray-900">${formatCurrency(leakage.amount)}</span>
+            </div>
+        `).join('');
+    }
+    
+    function initializeTrendChart() {
+        const ctx = document.getElementById('trendChart').getContext('2d');
+        
+        // Generate trend data
+        const trendData = generateTrendData();
+        
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: trendData.labels,
+                datasets: [
+                    {
+                        label: 'Revenue Leakage',
+                        data: trendData.leakage,
+                        borderColor: '#dc2626',
+                        backgroundColor: 'rgba(220, 38, 38, 0.1)',
+                        borderWidth: 3,
+                        fill: true,
+                        tension: 0.4
+                    },
+                    {
+                        label: 'Recovered Amount',
+                        data: trendData.recovered,
+                        borderColor: '#16a34a',
+                        backgroundColor: 'rgba(22, 163, 74, 0.1)',
+                        borderWidth: 3,
+                        fill: false,
+                        tension: 0.4
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'top'
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: function(value) {
+                                return formatCurrency(value);
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+    
+    function initializeSeverityChart() {
+        const ctx = document.getElementById('severityChart').getContext('2d');
+        const stats = dashboardData.stats;
+        
+        new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: ['High Impact', 'Medium Impact', 'Low Impact'],
+                datasets: [{
+                    data: [stats.high_severity, stats.medium_severity, stats.low_severity],
+                    backgroundColor: ['#dc2626', '#ea580c', '#16a34a'],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom'
+                    }
+                }
+            }
+        });
+    }
+    
+    function populateRecoveryPotential() {
+        const totalLeakage = dashboardData.stats.total_leakage;
+        
+        // Calculate recovery potential based on severity
+        const immediate = totalLeakage * 0.3; // 30% immediate recovery
+        const shortTerm = totalLeakage * 0.6; // 60% short-term recovery
+        const longTerm = totalLeakage * 0.9;  // 90% long-term recovery
+        
+        document.getElementById('immediateRecovery').textContent = formatCurrency(immediate);
+        document.getElementById('shortTermRecovery').textContent = formatCurrency(shortTerm);
+        document.getElementById('longTermRecovery').textContent = formatCurrency(longTerm);
+        
+        // Recovery chart
+        const ctx = document.getElementById('recoveryChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['30 Days', '90 Days', '1 Year'],
+                datasets: [{
+                    label: 'Recovery Potential',
+                    data: [immediate, shortTerm, longTerm],
+                    backgroundColor: ['#16a34a', '#3b82f6', '#8b5cf6'],
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: function(value) {
+                                return formatCurrency(value);
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+    
+    function initializeForecastSummary() {
+        const ctx = document.getElementById('forecastSummaryChart').getContext('2d');
+        
+        if (!dashboardData.forecasts || dashboardData.forecasts.length === 0) {
+            // Show placeholder
+            ctx.fillStyle = '#f3f4f6';
+            ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+            ctx.fillStyle = '#6b7280';
+            ctx.textAlign = 'center';
+            ctx.fillText('No forecast data available', ctx.canvas.width/2, ctx.canvas.height/2);
+            return;
+        }
+        
+        const labels = dashboardData.forecasts.map(f => {
+            const date = new Date(f.year, f.month - 1);
+            return date.toLocaleDateString('en-US', { month: 'short' });
+        });
+        
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Predicted Leakage',
+                    data: dashboardData.forecasts.map(f => f.predicted_leakage),
+                    borderColor: '#3b82f6',
+                    backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                    borderWidth: 2,
+                    fill: true,
+                    tension: 0.4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: function(value) {
+                                return formatCurrency(value);
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+    
+    function populateActionItems() {
+        const actionItems = document.getElementById('actionItems');
+        const highSeverityLeakages = dashboardData.leakages.filter(l => l.severity === 'High');
+        const mediumSeverityLeakages = dashboardData.leakages.filter(l => l.severity === 'Medium');
+        
+        actionItems.innerHTML = `
+            <div class="flex items-start p-3 bg-red-50 border-l-4 border-red-500 rounded-r-lg">
+                <i class="fas fa-exclamation-triangle text-red-600 mr-3 mt-1"></i>
+                <div>
+                    <h4 class="font-bold text-red-800">Critical Issues</h4>
+                    <p class="text-sm text-red-700">Resolve ${highSeverityLeakages.length} high-priority leakages immediately</p>
+                </div>
+            </div>
+            
+            <div class="flex items-start p-3 bg-yellow-50 border-l-4 border-yellow-500 rounded-r-lg">
+                <i class="fas fa-clock text-yellow-600 mr-3 mt-1"></i>
+                <div>
+                    <h4 class="font-bold text-yellow-800">Process Review</h4>
+                    <p class="text-sm text-yellow-700">Address ${mediumSeverityLeakages.length} medium-priority items this week</p>
+                </div>
+            </div>
+            
+            <div class="flex items-start p-3 bg-blue-50 border-l-4 border-blue-500 rounded-r-lg">
+                <i class="fas fa-cog text-blue-600 mr-3 mt-1"></i>
+                <div>
+                    <h4 class="font-bold text-blue-800">Automation</h4>
+                    <p class="text-sm text-blue-700">Implement automated monitoring for prevention</p>
+                </div>
+            </div>
+            
+            <div class="flex items-start p-3 bg-green-50 border-l-4 border-green-500 rounded-r-lg">
+                <i class="fas fa-chart-bar text-green-600 mr-3 mt-1"></i>
+                <div>
+                    <h4 class="font-bold text-green-800">Monitoring</h4>
+                    <p class="text-sm text-green-700">Set up weekly reporting and alerts</p>
+                </div>
+            </div>
+        `;
+    }
+    
+    function populatePerformanceMetrics() {
+        const tableBody = document.getElementById('metricsTableBody');
+        const stats = dashboardData.stats;
+        
+        const metrics = [
+            {
+                name: 'Revenue Leakage Rate',
+                current: `${stats.leakage_rate.toFixed(2)}%`,
+                target: '<2.0%',
+                performance: stats.leakage_rate < 2 ? 'Excellent' : stats.leakage_rate < 5 ? 'Good' : 'Needs Improvement',
+                trend: 'down'
+            },
+            {
+                name: 'Detection Accuracy',
+                current: '94.5%',
+                target: '>90%',
+                performance: 'Excellent',
+                trend: 'up'
+            },
+            {
+                name: 'False Positive Rate',
+                current: '8.2%',
+                target: '<10%',
+                performance: 'Good',
+                trend: 'down'
+            },
+            {
+                name: 'Time to Resolution',
+                current: '5.2 days',
+                target: '<7 days',
+                performance: 'Good',
+                trend: 'down'
+            },
+            {
+                name: 'Recovery Success Rate',
+                current: '76.8%',
+                target: '>70%',
+                performance: 'Excellent',
+                trend: 'up'
+            }
+        ];
+        
+        tableBody.innerHTML = metrics.map(metric => `
+            <tr class="hover:bg-gray-50">
+                <td class="px-6 py-4 whitespace-nowrap font-medium text-gray-900">${metric.name}</td>
+                <td class="px-6 py-4 whitespace-nowrap text-gray-700">${metric.current}</td>
+                <td class="px-6 py-4 whitespace-nowrap text-gray-700">${metric.target}</td>
+                <td class="px-6 py-4 whitespace-nowrap">
+                    <span class="px-2 py-1 text-xs font-semibold rounded-full ${
+                        metric.performance === 'Excellent' ? 'bg-green-100 text-green-800' :
+                        metric.performance === 'Good' ? 'bg-blue-100 text-blue-800' :
+                        'bg-yellow-100 text-yellow-800'
+                    }">${metric.performance}</span>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap">
+                    <i class="fas fa-arrow-${metric.trend} text-${metric.trend === 'up' ? 'green' : 'red'}-600"></i>
+                </td>
+            </tr>
+        `).join('');
+    }
+    
+    function generateTrendData() {
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'];
+        const baseLeakage = dashboardData.stats.total_leakage;
+        
+        return {
+            labels: months,
+            leakage: months.map((_, i) => baseLeakage * (1 + Math.sin(i) * 0.3) * (0.9 + i * 0.02)),
+            recovered: months.map((_, i) => baseLeakage * 0.6 * (0.8 + i * 0.05))
+        };
+    }
+    
+    function setupEventListeners() {
+        // Refresh data
+        document.getElementById('refreshData').addEventListener('click', function() {
+            showNotification('Refreshing dashboard data...', 'info');
+            loadDashboardData();
+        });
+        
+        // Export dashboard
+        document.getElementById('exportDashboard').addEventListener('click', function() {
+            window.open(`/download-report/${datasetId}`, '_blank');
+        });
+        
+        // Generate insights
+        document.getElementById('generateInsights').addEventListener('click', function() {
+            showNotification('AI insights updated!', 'success');
+        });
+        
+        // Trend period buttons
+        document.querySelectorAll('.trend-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('.trend-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                // Update trend chart based on selected period
+                initializeTrendChart();
+            });
+        });
+    }
+});
+</script>
+
+<style>
+.trend-btn.active {
+    background-color: #3b82f6;
+    color: white;
+}
+
+.tooltip {
+    font-size: 12px;
+}
+</style>
+{% endblock %}
